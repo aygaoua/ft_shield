@@ -4,7 +4,7 @@ int authenticate_client(client_t *client, const char *input)
 {
     switch (client->state) {
         case STATE_WAIT_FIRST_PASS:
-            if (strcmp(input, PASSWORD_STEP1) == 0) {
+            if (verify_password(input, PASSWORD_STEP1_HASH)) {
                 client->state = STATE_WAIT_SECOND_PASS;
                 send_response(client->fd, PROMPT_KEYCODE);
                 return (1);
@@ -14,7 +14,7 @@ int authenticate_client(client_t *client, const char *input)
             return (0);
 
         case STATE_WAIT_SECOND_PASS:
-            if (strcmp(input, PASSWORD_STEP2) == 0) {
+            if (verify_password(input, PASSWORD_STEP2_HASH)) {
                 client->state = STATE_AUTHENTICATED;
                 return (1);
             }

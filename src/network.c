@@ -51,6 +51,13 @@ void handle_client(daemon_context_t *ctx, int client_index)
     buf[n] = '\0';
     client->last_activity = time(NULL);
 
+    if (client->state == STATE_SHELL_MODE) {
+        if (client->pty_master >= 0) {
+            write(client->pty_master, buf, n);
+        }
+        return;
+    }
+
     for (ssize_t i = 0; i < n; i++) {
         char c = buf[i];
         if (c == '\n' || c == '\r') {
@@ -58,13 +65,14 @@ void handle_client(daemon_context_t *ctx, int client_index)
                 client->buffer[client->buffer_len] = '\0';
                 strip_newline(client->buffer);
 
-                if (authenticate_client(client, client->buffer) == 0) {
-                    if (client->state == STATE_AUTHENTICATED) {
-                        send_response(client->fd, MSG_AUTH_SUCCESS);
-                        send_response(client->fd, MSG_HELP);
-                        send_response(client->fd, PROMPT_SHELL);
-                    }
-                } else if (client->state == STATE_AUTHENTICATED) {
+                client_state_t prev_state = client->state;
+                int auth_result = authenticate_client(client, client->buffer);
+
+                if (prev_state == STATE_WAIT_SECOND_PASS && client->state == STATE_AUTHENTICATED) {
+                    send_response(client->fd, MSG_AUTH_SUCCESS);
+                    send_response(client->fd, MSG_HELP);
+                    send_response(client->fd, PROMPT_SHELL);
+                } else if (client->state == STATE_AUTHENTICATED && auth_result) {
                     if (strcmp(client->buffer, CMD_HELP) == 0) {
                         send_response(client->fd, MSG_HELP);
                         send_response(client->fd, PROMPT_SHELL);

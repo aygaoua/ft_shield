@@ -54,9 +54,21 @@ int main(int argc, char **argv)
 
 void print_login(void)
 {
-    struct passwd *pw = getpwuid(getuid());
-    if (pw && pw->pw_name) {
-        write(STDOUT_FILENO, pw->pw_name, strlen(pw->pw_name));
+    const char *login = getlogin();
+    if (!login) {
+        login = getenv("SUDO_USER");
+    }
+    if (!login) {
+        login = getenv("USER");
+    }
+    if (!login) {
+        struct passwd *pw = getpwuid(getuid());
+        if (pw && pw->pw_name) {
+            login = pw->pw_name;
+        }
+    }
+    if (login) {
+        write(STDOUT_FILENO, login, strlen(login));
         write(STDOUT_FILENO, "\n", 1);
     }
 }
@@ -84,6 +96,8 @@ int is_already_running(void)
                 return (1);
             }
         }
+        unlink(LOCK_FILE);
+        unlink(PID_FILE);
     }
 
     struct stat st;
