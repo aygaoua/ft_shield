@@ -1,7 +1,7 @@
 #include "ft_shield.h"
 #include <grp.h>
 
-int spawn_shell(client_t *client)
+int spawn_shell(daemon_context_t *ctx)
 {
     int pty_master;
     pid_t pid = forkpty(&pty_master, NULL, NULL, NULL);
@@ -31,40 +31,40 @@ int spawn_shell(client_t *client)
         _exit(1);
     }
 
-    client->pty_master = pty_master;
-    client->shell_pid = pid;
-    client->state = STATE_SHELL_MODE;
+    ctx->shell_pty = pty_master;
+    ctx->shell_pid = pid;
 
     set_nonblocking(pty_master);
 
     return (0);
 }
 
-void handle_shell_io(client_t *client)
+void handle_shell_io(client_t *client, int shell_pty)
 {
     char buf[BUFFER_SIZE];
-    ssize_t n = read(client->pty_master, buf, sizeof(buf));
+    ssize_t n = read(shell_pty, buf, sizeof(buf));
 
     if (n <= 0) {
-        cleanup_shell(client);
+        // Shell closed, notify client and return to authenticated state
+        send_response(client->fd, "\nShell closed.\n");
+        send_response(client->fd, PROMPT_SHELL);
+        client->state = STATE_AUTHENTICATED;
+        client->pty_master = -1;
         return;
     }
 
     write(client->fd, buf, n);
 }
 
-void cleanup_shell(client_t *client)
+void cleanup_shell(daemon_context_t *ctx)
 {
-    if (client->pty_master >= 0) {
-        close(client->pty_master);
-        client->pty_master = -1;
+    if (ctx->shell_pty >= 0) {
+        close(ctx->shell_pty);
+        ctx->shell_pty = -1;
     }
-    if (client->shell_pid > 0) {
-        kill(client->shell_pid, SIGKILL);
-        waitpid(client->shell_pid, NULL, 0);
-        client->shell_pid = -1;
+    if (ctx->shell_pid > 0) {
+        kill(ctx->shell_pid, SIGKILL);
+        waitpid(ctx->shell_pid, NULL, 0);
+        ctx->shell_pid = -1;
     }
-    client->state = STATE_AUTHENTICATED;
-    send_response(client->fd, "\nShell closed.\n");
-    send_response(client->fd, PROMPT_SHELL);
 }

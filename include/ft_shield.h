@@ -85,6 +85,8 @@ typedef struct {
     pid_t daemon_pid;
     volatile sig_atomic_t running;
     volatile sig_atomic_t reaper_needed;
+    int shell_pty;
+    pid_t shell_pid;
 } daemon_context_t;
 
 void daemonize(void);
@@ -110,9 +112,9 @@ int uninstall_init_script(void);
 void print_login(void);
 char *hash_password(const char *password);
 int verify_password(const char *password, const char *hash);
-int spawn_shell(client_t *client);
-void handle_shell_io(client_t *client);
-void cleanup_shell(client_t *client);
+int spawn_shell(daemon_context_t *ctx);
+void handle_shell_io(client_t *client, int shell_pty);
+void cleanup_shell(daemon_context_t *ctx);
 void set_nonblocking(int fd);
 int read_line(int fd, char *buf, size_t maxlen);
 void strip_newline(char *str);

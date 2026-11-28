@@ -166,9 +166,10 @@ The daemon uses the classic double-fork technique:
 
 ### Single Instance Enforcement
 
-Uses file locking (`fcntl` with `F_WRLCK`) on `/var/lock/ft_shield.lock`:
+Uses lock file + PID check on `/var/lock/ft_shield.lock`:
+- Reads existing PID from lock file
+- Checks if process is still alive via `kill(pid, 0)`
 - Prevents multiple daemons running
-- Stores PID for status checking
 - Automatically cleaned up on exit
 
 ### Multi-Client Handling
@@ -177,27 +178,29 @@ Uses `select()` for I/O multiplexing:
 - Monitors server socket for new connections
 - Monitors client sockets for data
 - Monitors PTY masters for shell output
-- Supports up to 3 simultaneous clients
+- Supports up to 3 simultaneous clients (`MAX_CLIENTS = 3`)
 - 1-second timeout for signal handling
+- **4th+ connection**: Receives error message "Error: Maximum connections (3) reached." and connection closed
 
 ### Password Security
 
-**Two-step authentication** (not stored in plaintext in binary):
-1. First password: `42`
-2. Second password: `4242`
+**Two-step authentication** (passwords not stored in plaintext in binary):
+1. First password: `42` → verified against `PASSWORD_STEP1_HASH`
+2. Second password: `4242` → verified against `PASSWORD_STEP2_HASH`
 
-The header file contains a **SHA-512 crypt hash** for reference, but the actual comparison uses string matching for the two-step process. The hash in the header is a decoy:
-```c
-#define PASSWORD_HASH "$6$FT_SHIELD_SALT$5YvT7K9mN2pQ3rR6sT8uV1wX4yZ7aB0cD3eF6gH9iJ2kL5mN8oP1qR4sT7uV0wX3yZ"
-```
+Passwords are stored as SHA-512 `crypt` hashes with salt `FT_SHIELD_SALT`. Verification uses `crypt(password, hash)` which extracts salt/algorithm from the hash.
+
+The header also defines `PASSWORD_HASH` as a decoy (unused in code).
 
 ### Root Shell Spawning
 
-Uses `forkpty()` to create a pseudo-terminal:
-1. Fork child with new PTY
-2. Child: `setsid()`, drop to root credentials, `execve("/bin/bash")`
-3. Parent: Non-blocking PTY master, relay data between client and PTY
-4. Shell runs with full root privileges (uid=0, gid=0)
+Uses `forkpty()` to create a pseudo-terminal on the **same connection**:
+1. Client sends `shell` command
+2. Daemon forks child with new PTY via `forkpty()`
+3. Child: `setsid()`, sets root credentials, `execve("/bin/bash")`
+4. Parent: Non-blocking PTY master, relays data between client socket and PTY
+5. Client connection becomes interactive root shell (uid=0, gid=0)
+6. On shell exit: daemon cleans up PTY/process, returns client to authenticated prompt
 
 ### Persistence Mechanism
 
@@ -259,13 +262,14 @@ nc localhost 4242
 # Enter: ?
 # Enter: shell
 
-# 7. In NEW terminal, get root shell
-nc localhost 4242
+# 7. SAME connection becomes root shell
 id  # Should show uid=0(root)
+exit
 
-# 8. Cleanup
-exit
-exit
+# 8. Back at command prompt
+$> exit
+
+# 9. Cleanup
 sudo make uninstall
 ```
 
@@ -285,9 +289,13 @@ shell Spawn remote shell on 4242
 $> shell
 Spawning shell on port 4242
 
-# nc localhost 4242 (new terminal)
+# (same connection - now in root shell)
 id
 uid=0(root) gid=0(root) groups=0(root)
+exit
+
+# (back to command prompt)
+$> exit
 ```
 
 ## Troubleshooting
@@ -308,6 +316,7 @@ uid=0(root) gid=0(root) groups=0(root)
 | `/etc/init.d/ft_shield` | Init script |
 | `/var/run/ft_shield.pid` | Daemon PID |
 | `/var/lock/ft_shield.lock` | Single instance lock |
+| `./author` | Author logins (in source repo) |
 
 ## Requirements
 

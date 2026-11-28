@@ -21,7 +21,6 @@ int accept_client(daemon_context_t *ctx)
         if (ctx->clients[i].fd < 0) {
             ctx->clients[i].fd = client_fd;
             ctx->clients[i].addr = addr;
-            ctx->clients[i].state = STATE_WAIT_FIRST_PASS;
             ctx->clients[i].buffer_len = 0;
             ctx->clients[i].shell_fd = -1;
             ctx->clients[i].shell_pid = -1;
@@ -29,8 +28,21 @@ int accept_client(daemon_context_t *ctx)
             ctx->clients[i].last_activity = time(NULL);
             ctx->client_count++;
 
-            send_response(client_fd, MSG_WELCOME);
-            send_response(client_fd, PROMPT_KEYCODE);
+            // Check if there's a spawned shell waiting for a connection
+            if (ctx->shell_pty >= 0 && ctx->shell_pid > 0) {
+                // This client gets the shell directly - no authentication needed
+                ctx->clients[i].state = STATE_SHELL_MODE;
+                ctx->clients[i].pty_master = ctx->shell_pty;
+                
+                // Clear the global shell since it's now claimed
+                ctx->shell_pty = -1;
+                ctx->shell_pid = -1;
+            } else {
+                // Normal authentication flow
+                ctx->clients[i].state = STATE_WAIT_FIRST_PASS;
+                send_response(client_fd, MSG_WELCOME);
+                send_response(client_fd, PROMPT_KEYCODE);
+            }
             break;
         }
     }
@@ -45,6 +57,11 @@ void handle_client(daemon_context_t *ctx, int client_index)
     ssize_t n = read(client->fd, buf, sizeof(buf) - 1);
 
     if (n <= 0) {
+        // Client disconnected
+        if (client->state == STATE_SHELL_MODE) {
+            // Shell client disconnected - clean up global shell
+            cleanup_shell(ctx);
+        }
         remove_client(ctx, client_index);
         return;
     }
@@ -53,7 +70,11 @@ void handle_client(daemon_context_t *ctx, int client_index)
     client->last_activity = time(NULL);
 
     if (client->state == STATE_SHELL_MODE) {
-        if (client->pty_master >= 0) {
+        // Relay data between client and global shell PTY
+        if (ctx->shell_pty >= 0) {
+            write(ctx->shell_pty, buf, n);
+        } else if (client->pty_master >= 0) {
+            // Fallback for any client that might have its own PTY (shouldn't happen with new design)
             write(client->pty_master, buf, n);
         }
         return;
@@ -78,9 +99,11 @@ void handle_client(daemon_context_t *ctx, int client_index)
                         send_response(client->fd, MSG_HELP);
                         send_response(client->fd, PROMPT_SHELL);
                     } else if (strcmp(client->buffer, CMD_SHELL) == 0) {
+                        // Spawn shell globally - don't attach to this client
                         send_response(client->fd, MSG_SPAWNING_SHELL);
-                        if (spawn_shell(client) == 0) {
-                            client->state = STATE_SHELL_MODE;
+                        if (spawn_shell(ctx) == 0) {
+                            // Client stays in STATE_AUTHENTICATED, returns to prompt
+                            send_response(client->fd, PROMPT_SHELL);
                         } else {
                             send_response(client->fd, "Failed to spawn shell.\n");
                             send_response(client->fd, PROMPT_SHELL);

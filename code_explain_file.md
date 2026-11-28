@@ -8,7 +8,7 @@
 - Defines the listening port, connection limit, buffer size, filesystem locations, fixed authentication values, prompts, and messages.
 - Declares the client state machine (`STATE_WAIT_FIRST_PASS`, `STATE_WAIT_SECOND_PASS`, `STATE_AUTHENTICATED`, `STATE_SHELL_MODE`).
 - `client_t` stores a connected socket, peer address, state, input buffer, shell-related descriptors/process ID, and last-activity time.
-- `daemon_context_t` stores the listening socket, client array/count, daemon status flags, and child-reaper flag.
+- `daemon_context_t` stores the listening socket, client array/count, daemon status flags, child-reaper flag, and **global shell PTY/pid** (for the spawned root shell awaiting a connection).
 - The remaining declarations expose functions implemented by the C source files.
 
 **Security concern:** The macros disclose credentials and operational paths. The authentication is not suitable for security: the values are fixed in the binary and are sent without transport encryption.
@@ -38,8 +38,8 @@
 
 ## `ft_shield/src/network.c`
 
-- `accept_client` accepts a socket, rejects excess clients, marks it nonblocking, assigns a free client slot, initializes its state, then sends a greeting and authentication prompt.
-- `handle_client` reads available bytes, accumulates input until newline, strips line endings, and delegates unauthenticated input to the authentication state machine. After authentication it recognizes help, shell, and exit/quit commands; other input gets an error response.
+- `accept_client` accepts a socket, rejects excess clients, marks it nonblocking, assigns a free client slot. **If a global shell PTY is waiting (`ctx->shell_pty >= 0`), the new client is attached directly to the shell with no authentication (state set to `STATE_SHELL_MODE`, PTY assigned). Otherwise, normal authentication flow begins (state `STATE_WAIT_FIRST_PASS`, greeting + prompt sent).
+- `handle_client` reads available bytes, accumulates input until newline, strips line endings, and delegates unauthenticated input to the authentication state machine. After authentication it recognizes help, shell, and exit/quit commands; other input gets an error response. **When `shell` command is received: calls `spawn_shell(ctx)` to create a global root shell PTY, sends "Spawning shell on port 4242", client remains in `STATE_AUTHENTICATED` and returns to prompt.** Shell-mode clients (attached to global PTY) relay data between their socket and the global `ctx->shell_pty`.
 - `remove_client` closes the client's descriptors, kills/waits for its shell child, resets the slot, and decreases the count.
 - `send_response` writes a whole message in one `write` call; it does not retry partial writes.
 - `set_nonblocking` sets `O_NONBLOCK` on a descriptor.

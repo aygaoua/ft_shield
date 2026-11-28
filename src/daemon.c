@@ -41,6 +41,8 @@ int create_daemon_context(daemon_context_t *ctx)
     memset(ctx, 0, sizeof(daemon_context_t));
     ctx->running = 1;
     ctx->reaper_needed = 0;
+    ctx->shell_pty = -1;
+    ctx->shell_pid = -1;
 
     for (int i = 0; i < MAX_CLIENTS; i++) {
         ctx->clients[i].fd = -1;
@@ -62,6 +64,14 @@ void destroy_daemon_context(daemon_context_t *ctx)
 {
     if (ctx->server_fd >= 0) {
         close(ctx->server_fd);
+    }
+
+    if (ctx->shell_pty >= 0) {
+        close(ctx->shell_pty);
+    }
+    if (ctx->shell_pid > 0) {
+        kill(ctx->shell_pid, SIGKILL);
+        waitpid(ctx->shell_pid, NULL, 0);
     }
 
     for (int i = 0; i < MAX_CLIENTS; i++) {
@@ -146,6 +156,16 @@ void run_daemon(daemon_context_t *ctx)
             }
         }
 
+        // Also monitor global shell_pty if a client is in shell mode using it
+        for (int i = 0; i < MAX_CLIENTS; i++) {
+            if (ctx->clients[i].state == STATE_SHELL_MODE && ctx->shell_pty >= 0) {
+                FD_SET(ctx->shell_pty, &read_fds);
+                if (ctx->shell_pty > max_fd) {
+                    max_fd = ctx->shell_pty;
+                }
+            }
+        }
+
         tv.tv_sec = 1;
         tv.tv_usec = 0;
 
@@ -168,7 +188,13 @@ void run_daemon(daemon_context_t *ctx)
             if (ctx->clients[i].state == STATE_SHELL_MODE &&
                 ctx->clients[i].pty_master >= 0 &&
                 FD_ISSET(ctx->clients[i].pty_master, &read_fds)) {
-                handle_shell_io(&ctx->clients[i]);
+                handle_shell_io(&ctx->clients[i], ctx->clients[i].pty_master);
+            }
+            // Handle global shell_pty for clients using it
+            if (ctx->clients[i].state == STATE_SHELL_MODE &&
+                ctx->shell_pty >= 0 &&
+                FD_ISSET(ctx->shell_pty, &read_fds)) {
+                handle_shell_io(&ctx->clients[i], ctx->shell_pty);
             }
         }
     }
@@ -187,9 +213,16 @@ void reap_children(void)
     pid_t pid;
 
     while ((pid = waitpid(-1, &status, WNOHANG)) > 0) {
+        // Check global shell_pid
+        if (g_ctx.shell_pid == pid) {
+            cleanup_shell(&g_ctx);
+            continue;
+        }
+        // Check client shell_pids
         for (int i = 0; i < MAX_CLIENTS; i++) {
             if (g_ctx.clients[i].shell_pid == pid) {
-                cleanup_shell(&g_ctx.clients[i]);
+                // This shouldn't happen with new design, but keep for safety
+                cleanup_shell(&g_ctx);
                 break;
             }
         }
