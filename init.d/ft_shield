@@ -14,21 +14,36 @@ DAEMON=/bin/ft_shield
 PIDFILE=/var/run/ft_shield.pid
 LOCKFILE=/var/lock/ft_shield.lock
 
+# Ensure required directories exist
+mkdir -p /var/run /var/lock 2>/dev/null
+
 start() {
     if [ -f $PIDFILE ] && kill -0 $(cat $PIDFILE) 2>/dev/null; then
         echo "$NAME is already running."
         return 1
     fi
     echo -n "Starting $NAME: "
-    $DAEMON >/dev/null 2>&1 &
-    sleep 1
-    if [ -f $PIDFILE ] && kill -0 $(cat $PIDFILE) 2>/dev/null; then
-        echo "OK"
-        return 0
-    else
-        echo "FAIL"
-        return 1
-    fi
+    
+    # Start daemon - it handles its own daemonization
+    # Run with minimal environment
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    export PATH
+    $DAEMON >/dev/null 2>&1
+    
+    # Wait for daemon to write PID file (daemon does double-fork)
+    # Try for up to 5 seconds
+    count=0
+    while [ $count -lt 50 ]; do
+        if [ -f $PIDFILE ] && kill -0 $(cat $PIDFILE) 2>/dev/null; then
+            echo "OK"
+            return 0
+        fi
+        sleep 0.1
+        count=$((count + 1))
+    done
+    
+    echo "FAIL"
+    return 1
 }
 
 stop() {
