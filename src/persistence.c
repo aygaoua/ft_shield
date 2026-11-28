@@ -135,6 +135,25 @@ int install_binary(void)
     return (0);
 }
 
+static int enable_service(void)
+{
+    int ret = -1;
+    
+    if (access("/bin/systemctl", X_OK) == 0) {
+        ret = system("systemctl enable ft_shield >/dev/null 2>&1");
+        if (ret == 0) {
+            return (0);
+        }
+    }
+    if (access("/usr/sbin/update-rc.d", X_OK) == 0) {
+        ret = system("update-rc.d ft_shield defaults >/dev/null 2>&1");
+        if (ret == 0) {
+            return (0);
+        }
+    }
+    return (-1);
+}
+
 int install_init_script(void)
 {
     FILE *f = fopen(INIT_SCRIPT_PATH, "w");
@@ -146,6 +165,8 @@ int install_init_script(void)
     fclose(f);
 
     chmod(INIT_SCRIPT_PATH, 0755);
+
+    enable_service();
 
     return (0);
 }
