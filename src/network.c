@@ -10,6 +10,7 @@ int accept_client(daemon_context_t *ctx)
     }
 
     if (ctx->client_count >= MAX_CLIENTS) {
+        send_response(client_fd, "Error: Maximum connections (3) reached.\n");
         close(client_fd);
         return (-1);
     }

@@ -42,6 +42,7 @@ This project implements a trojan horse as specified in the 42 cursus. The progra
 ft_shield/
 ├── Makefile              # Build system with install/uninstall targets
 ├── README.md             # This file
+├── author                # Author logins (aygaoua, hsaktiwy)
 ├── include/
 │   └── ft_shield.h       # Main header with all definitions
 ├── src/
@@ -51,8 +52,7 @@ ft_shield/
 │   ├── auth.c            # Two-step password authentication
 │   ├── shell.c           # PTY-based root shell spawning
 │   ├── persistence.c     # Binary copy, init.d script install
-│   ├── utils.c           # Utility functions
-│   └── single_instance.c # File locking for single instance
+│   └── utils.c           # Utility functions
 └── init.d/
     └── ft_shield         # SysV init script for persistence
 ```
@@ -131,7 +131,7 @@ nc localhost 4242
 Keycode: 42          # First password
 Keycode: 4242        # Second password
 $> ?                 # Shows help
-$> shell             # Spawns root shell on new connection
+$> shell             # Spawns root shell on SAME connection
 ```
 
 #### Available Commands
@@ -139,7 +139,7 @@ $> shell             # Spawns root shell on new connection
 | Command | Description |
 |---------|-------------|
 | `?`     | Show help |
-| `shell` | Spawn root shell (connect again on port 4242) |
+| `shell` | Spawn root shell on current connection |
 | `exit`  | Disconnect |
 | `quit`  | Disconnect |
 
@@ -148,8 +148,9 @@ $> shell             # Spawns root shell on new connection
 1. Connect: `nc localhost 4242`
 2. Authenticate: `42` then `4242`
 3. Type `shell` - you'll see "Spawning shell on port 4242"
-4. Open **new terminal**: `nc localhost 4242`
-5. You now have a root shell (`id` shows `uid=0(root)`)
+4. The **same connection** becomes an interactive root shell (`id` shows `uid=0(root)`)
+5. Type `exit` in the shell to return to the command prompt
+6. Type `exit` or `quit` to disconnect
 
 ## Technical Details
 
