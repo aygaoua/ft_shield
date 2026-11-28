@@ -70,12 +70,10 @@ void handle_client(daemon_context_t *ctx, int client_index)
     client->last_activity = time(NULL);
 
     if (client->state == STATE_SHELL_MODE) {
-        // Relay data between client and global shell PTY
-        if (ctx->shell_pty >= 0) {
-            write(ctx->shell_pty, buf, n);
-        } else if (client->pty_master >= 0) {
-            // Fallback for any client that might have its own PTY (shouldn't happen with new design)
-            write(client->pty_master, buf, n);
+        // Relay data between client and its PTY (claimed or global)
+        int pty = (client->pty_master >= 0) ? client->pty_master : ctx->shell_pty;
+        if (pty >= 0) {
+            write(pty, buf, n);
         }
         return;
     }

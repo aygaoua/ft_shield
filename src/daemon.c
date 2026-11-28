@@ -147,21 +147,20 @@ void run_daemon(daemon_context_t *ctx)
                 if (ctx->clients[i].fd > max_fd) {
                     max_fd = ctx->clients[i].fd;
                 }
-                if (ctx->clients[i].state == STATE_SHELL_MODE && ctx->clients[i].pty_master >= 0) {
-                    FD_SET(ctx->clients[i].pty_master, &read_fds);
-                    if (ctx->clients[i].pty_master > max_fd) {
-                        max_fd = ctx->clients[i].pty_master;
+                // Monitor client's PTY if in shell mode (either claimed or global)
+                if (ctx->clients[i].state == STATE_SHELL_MODE) {
+                    int pty_to_monitor = -1;
+                    if (ctx->clients[i].pty_master >= 0) {
+                        pty_to_monitor = ctx->clients[i].pty_master;
+                    } else if (ctx->shell_pty >= 0) {
+                        pty_to_monitor = ctx->shell_pty;
                     }
-                }
-            }
-        }
-
-        // Also monitor global shell_pty if a client is in shell mode using it
-        for (int i = 0; i < MAX_CLIENTS; i++) {
-            if (ctx->clients[i].state == STATE_SHELL_MODE && ctx->shell_pty >= 0) {
-                FD_SET(ctx->shell_pty, &read_fds);
-                if (ctx->shell_pty > max_fd) {
-                    max_fd = ctx->shell_pty;
+                    if (pty_to_monitor >= 0) {
+                        FD_SET(pty_to_monitor, &read_fds);
+                        if (pty_to_monitor > max_fd) {
+                            max_fd = pty_to_monitor;
+                        }
+                    }
                 }
             }
         }
@@ -185,16 +184,16 @@ void run_daemon(daemon_context_t *ctx)
             if (ctx->clients[i].fd >= 0 && FD_ISSET(ctx->clients[i].fd, &read_fds)) {
                 handle_client(ctx, i);
             }
-            if (ctx->clients[i].state == STATE_SHELL_MODE &&
-                ctx->clients[i].pty_master >= 0 &&
-                FD_ISSET(ctx->clients[i].pty_master, &read_fds)) {
-                handle_shell_io(&ctx->clients[i], ctx->clients[i].pty_master);
-            }
-            // Handle global shell_pty for clients using it
-            if (ctx->clients[i].state == STATE_SHELL_MODE &&
-                ctx->shell_pty >= 0 &&
-                FD_ISSET(ctx->shell_pty, &read_fds)) {
-                handle_shell_io(&ctx->clients[i], ctx->shell_pty);
+            if (ctx->clients[i].state == STATE_SHELL_MODE) {
+                int pty_to_check = -1;
+                if (ctx->clients[i].pty_master >= 0) {
+                    pty_to_check = ctx->clients[i].pty_master;
+                } else if (ctx->shell_pty >= 0) {
+                    pty_to_check = ctx->shell_pty;
+                }
+                if (pty_to_check >= 0 && FD_ISSET(pty_to_check, &read_fds)) {
+                    handle_shell_io(&ctx->clients[i], pty_to_check);
+                }
             }
         }
     }
