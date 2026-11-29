@@ -95,7 +95,6 @@ int run_install_mode(void)
     print_login();
 
     if (is_already_running()) {
-        write(STDOUT_FILENO, "ft_shield is already running.\n", 30);
         return (0);
     }
 
@@ -112,12 +111,8 @@ int run_install_mode(void)
     /* Ensure the service starts automatically on boot */
     ensure_service_auto_start();
 
-    write(STDOUT_FILENO, "Starting ft_shield service...\n", 30);
     if (start_service() != 0) {
         write(STDERR_FILENO, "Warning: Could not start service automatically.\n", 47);
-        write(STDOUT_FILENO, "Run 'service ft_shield start' manually.\n", 39);
-    } else {
-        write(STDOUT_FILENO, "Service started successfully.\n", 30);
     }
 
     return (0);
