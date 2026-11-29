@@ -45,9 +45,6 @@ int run_daemon_mode(void)
         return (1);
     }
 
-    /* Ensure the daemon starts automatically on boot (no manual start needed) */
-    ensure_service_auto_start();
-
     if (is_already_running()) {
         return (0);
     }
