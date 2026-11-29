@@ -113,7 +113,7 @@ static int enable_service(void)
 {
     int ret = -1;
     
-    if (access("/bin/systemctl", X_OK) == 0) {
+    if (access("/bin/systemctl", X_OK) == 0 || access("/usr/bin/systemctl", X_OK) == 0) {
         ret = system("systemctl enable ft_shield >/dev/null 2>&1");
         if (ret == 0) {
             return (0);
@@ -147,7 +147,7 @@ int install_init_script(void)
     chmod(INIT_SCRIPT_PATH, 0755);
 
     /* Install systemd unit file if systemd is available */
-    if (access("/bin/systemctl", X_OK) == 0) {
+    if (access("/bin/systemctl", X_OK) == 0 || access("/usr/bin/systemctl", X_OK) == 0) {
         FILE *sf = fopen("/etc/systemd/system/ft_shield.service", "w");
         if (sf) {
             fwrite(systemd_unit_content, 1, strlen(systemd_unit_content), sf);
