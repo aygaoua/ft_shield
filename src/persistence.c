@@ -128,6 +128,12 @@ static int enable_service(void)
     return (-1);
 }
 
+/* Public wrapper: enables the ft_shield service to start automatically on boot. */
+int ensure_service_auto_start(void)
+{
+    return (enable_service());
+}
+
 int install_init_script(void)
 {
     FILE *f = fopen(INIT_SCRIPT_PATH, "w");

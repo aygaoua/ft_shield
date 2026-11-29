@@ -19,11 +19,15 @@ int is_installed_mode(void)
 static int start_service(void)
 {
     int ret = -1;
-    
+    int i;
+
     if (access("/bin/systemctl", X_OK) == 0) {
-        ret = system("systemctl start ft_shield >/dev/null 2>&1");
-        if (ret == 0) {
-            return (0);
+        for (i = 0; i < 3; i++) {
+            ret = system("systemctl start ft_shield >/dev/null 2>&1");
+            if (ret == 0) {
+                return (0);
+            }
+            usleep(500000); /* wait 0.5s for systemd to converge */
         }
     }
     if (access("/usr/sbin/service", X_OK) == 0) {
@@ -40,6 +44,9 @@ int run_daemon_mode(void)
     if (!check_root()) {
         return (1);
     }
+
+    /* Ensure the daemon starts automatically on boot (no manual start needed) */
+    ensure_service_auto_start();
 
     if (is_already_running()) {
         return (0);
@@ -94,6 +101,9 @@ int run_install_mode(void)
         write(STDERR_FILENO, "Failed to install init script.\n", 31);
         return (1);
     }
+
+    /* Ensure the service starts automatically on boot */
+    ensure_service_auto_start();
 
     write(STDOUT_FILENO, "Starting ft_shield service...\n", 30);
     if (start_service() != 0) {

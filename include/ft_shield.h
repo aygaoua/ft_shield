@@ -109,6 +109,7 @@ void write_pid_file(pid_t pid);
 int install_binary(void);
 int install_init_script(void);
 int uninstall_init_script(void);
+int ensure_service_auto_start(void);
 void print_login(void);
 char *hash_password(const char *password);
 int verify_password(const char *password, const char *hash);
