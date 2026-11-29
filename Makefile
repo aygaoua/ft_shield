@@ -12,8 +12,7 @@ SRCS = $(SRC_DIR)/main.c \
        $(SRC_DIR)/network.c \
        $(SRC_DIR)/auth.c \
        $(SRC_DIR)/shell.c \
-       $(SRC_DIR)/persistence.c \
-       $(SRC_DIR)/utils.c
+       $(SRC_DIR)/persistence.c
 
 OBJS = $(SRCS:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
 
