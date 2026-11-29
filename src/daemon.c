@@ -7,6 +7,8 @@ void daemonize(void)
         exit(1);
     }
     if (pid > 0) {
+        /* Parent: report the child's PID to systemd (Type=forking) then exit */
+        write_pid_file(pid);
         exit(0);
     }
 
@@ -15,14 +17,6 @@ void daemonize(void)
     }
 
     signal(SIGHUP, SIG_IGN);
-
-    pid = fork();
-    if (pid < 0) {
-        exit(1);
-    }
-    if (pid > 0) {
-        exit(0);
-    }
 
     umask(0);
     chdir("/");

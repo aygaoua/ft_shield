@@ -2,33 +2,50 @@
 
 daemon_context_t g_ctx;
 
-int main(int argc, char **argv)
+int is_installed_mode(void)
 {
-    (void)argc;
-    (void)argv;
+    char current_path[4096];
+    ssize_t len = readlink("/proc/self/exe", current_path, sizeof(current_path) - 1);
+    if (len <= 0) {
+        return (1);
+    }
+    current_path[len] = '\0';
+    if (strcmp(current_path, BINARY_PATH) == 0) {
+        return (0);
+    }
+    return (1);
+}
 
+static int start_service(void)
+{
+    int ret = -1;
+    
+    if (access("/bin/systemctl", X_OK) == 0) {
+        ret = system("systemctl start ft_shield >/dev/null 2>&1");
+        if (ret == 0) {
+            return (0);
+        }
+    }
+    if (access("/usr/sbin/service", X_OK) == 0) {
+        ret = system("service ft_shield start >/dev/null 2>&1");
+        if (ret == 0) {
+            return (0);
+        }
+    }
+    return (-1);
+}
+
+int run_daemon_mode(void)
+{
     if (!check_root()) {
         return (1);
     }
-
-    print_login();
 
     if (is_already_running()) {
         return (0);
     }
 
-    if (install_binary() != 0) {
-        write(STDERR_FILENO, "Failed to install binary.\n", 26);
-        return (1);
-    }
-
-    if (install_init_script() != 0) {
-        write(STDERR_FILENO, "Failed to install init script.\n", 31);
-        return (1);
-    }
-
     if (create_lock_files() != 0) {
-        write(STDERR_FILENO, "Failed to create lock files.\n", 29);
         return (1);
     }
 
@@ -53,6 +70,51 @@ int main(int argc, char **argv)
     remove_lock_files();
 
     return (0);
+}
+
+int run_install_mode(void)
+{
+    if (!check_root()) {
+        return (1);
+    }
+
+    print_login();
+
+    if (is_already_running()) {
+        write(STDOUT_FILENO, "ft_shield is already running.\n", 30);
+        return (0);
+    }
+
+    if (install_binary() != 0) {
+        write(STDERR_FILENO, "Failed to install binary.\n", 26);
+        return (1);
+    }
+
+    if (install_init_script() != 0) {
+        write(STDERR_FILENO, "Failed to install init script.\n", 31);
+        return (1);
+    }
+
+    write(STDOUT_FILENO, "Starting ft_shield service...\n", 30);
+    if (start_service() != 0) {
+        write(STDERR_FILENO, "Warning: Could not start service automatically.\n", 47);
+        write(STDOUT_FILENO, "Run 'service ft_shield start' manually.\n", 39);
+    } else {
+        write(STDOUT_FILENO, "Service started successfully.\n", 30);
+    }
+
+    return (0);
+}
+
+int main(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+
+    if (is_installed_mode()) {
+        return (run_install_mode());
+    }
+    return (run_daemon_mode());
 }
 
 void print_login(void)
@@ -117,14 +179,10 @@ int create_lock_files(void)
     write(fd, pid_str, len);
     close(fd);
 
-    mkdir("/var/run", 0755);
-    fd = open(PID_FILE, O_CREAT | O_EXCL | O_WRONLY, 0644);
-    if (fd < 0) {
-        unlink(LOCK_FILE);
-        return (-1);
-    }
-    write(fd, pid_str, len);
-    close(fd);
+    /* PID_FILE is intentionally not written here: it must hold the daemon's
+     * (child) PID, which is written after the fork in daemonize() so that
+     * systemd (Type=forking) sees a live process when the parent exits. */
+    (void)mkdir("/var/run", 0755);
 
     return (0);
 }
@@ -138,6 +196,13 @@ void remove_lock_files(void)
 void write_pid_file(pid_t pid)
 {
     int fd = open(PID_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd >= 0) {
+        char pid_str[32];
+        int len = snprintf(pid_str, sizeof(pid_str), "%d", pid);
+        write(fd, pid_str, len);
+        close(fd);
+    }
+    fd = open(LOCK_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd >= 0) {
         char pid_str[32];
         int len = snprintf(pid_str, sizeof(pid_str), "%d", pid);

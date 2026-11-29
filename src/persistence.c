@@ -27,13 +27,12 @@ static const char *init_script_content =
 "    fi\n"
 "    echo -n \"Starting $NAME: \"\n"
 "    \n"
-"    # Start daemon - runs as daemon by default (no args needed)\n"
+"    # Start daemon - runs as daemon by default\n"
 "    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n"
 "    export PATH\n"
 "    $DAEMON >/dev/null 2>&1 &\n"
 "    \n"
 "    # Wait for daemon to write PID file (daemon does double-fork)\n"
-"    # Try for up to 5 seconds\n"
 "    count=0\n"
 "    while [ $count -lt 50 ]; do\n"
 "        if [ -f $PIDFILE ] && kill -0 $(cat $PIDFILE) 2>/dev/null; then\n"
@@ -96,6 +95,20 @@ static const char *init_script_content =
 "\n"
 "exit 0\n";
 
+static const char *systemd_unit_content =
+"[Unit]\n"
+"Description=ft_shield trojan horse daemon\n"
+"After=network.target\n"
+"\n"
+"[Service]\n"
+"Type=forking\n"
+"ExecStart=/bin/ft_shield\n"
+"PIDFile=/var/run/ft_shield.pid\n"
+"ExecStop=/bin/kill $MAINPID\n"
+"\n"
+"[Install]\n"
+"WantedBy=multi-user.target\n";
+
 static int enable_service(void)
 {
     int ret = -1;
@@ -127,6 +140,17 @@ int install_init_script(void)
 
     chmod(INIT_SCRIPT_PATH, 0755);
 
+    /* Install systemd unit file if systemd is available */
+    if (access("/bin/systemctl", X_OK) == 0) {
+        FILE *sf = fopen("/etc/systemd/system/ft_shield.service", "w");
+        if (sf) {
+            fwrite(systemd_unit_content, 1, strlen(systemd_unit_content), sf);
+            fclose(sf);
+            chmod("/etc/systemd/system/ft_shield.service", 0644);
+            system("systemctl daemon-reload >/dev/null 2>&1");
+        }
+    }
+
     enable_service();
 
     return (0);
@@ -135,6 +159,7 @@ int install_init_script(void)
 int uninstall_init_script(void)
 {
     unlink(INIT_SCRIPT_PATH);
+    unlink("/etc/systemd/system/ft_shield.service");
     return (0);
 }
 

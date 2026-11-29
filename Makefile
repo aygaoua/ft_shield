@@ -34,22 +34,6 @@ fclean: clean
 
 re: fclean all
 
-install: $(NAME)
-	@echo "Installing ft_shield (requires root)..."
-	@cp $(NAME) /bin/ft_shield
-	@chmod 755 /bin/ft_shield
-	@cp init.d/ft_shield /etc/init.d/ft_shield
-	@chmod 755 /etc/init.d/ft_shield
-	@echo "Enabling service for auto-start on boot..."
-	@if command -v systemctl >/dev/null 2>&1; then \
-		systemctl enable ft_shield; \
-	elif command -v update-rc.d >/dev/null 2>&1; then \
-		update-rc.d ft_shield defaults; \
-	else \
-		echo "Warning: Could not enable service automatically. Enable manually."; \
-	fi
-	@echo "Installation complete. Run 'ft_shield' as root to activate."
-
 uninstall:
 	@echo "Uninstalling ft_shield (requires root)..."
 	@service ft_shield stop 2>/dev/null || systemctl stop ft_shield 2>/dev/null || true
@@ -60,4 +44,4 @@ uninstall:
 	@rm -f /var/lock/ft_shield.lock
 	@echo "Uninstallation complete."
 
-.PHONY: all clean fclean re install uninstall
+.PHONY: all clean fclean re uninstall

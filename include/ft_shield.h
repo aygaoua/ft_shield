@@ -119,6 +119,9 @@ void set_nonblocking(int fd);
 int read_line(int fd, char *buf, size_t maxlen);
 void strip_newline(char *str);
 int wait_for_connection(int fd, int timeout_sec);
+int run_install_mode(void);
+int run_daemon_mode(void);
+int is_installed_mode(void);
 
 extern daemon_context_t g_ctx;
 
