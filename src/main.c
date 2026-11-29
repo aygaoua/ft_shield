@@ -21,7 +21,7 @@ static int start_service(void)
     int ret = -1;
     int i;
 
-    if (access("/bin/systemctl", X_OK) == 0) {
+    if (access("/bin/systemctl", X_OK) == 0 || access("/usr/bin/systemctl", X_OK) == 0) {
         for (i = 0; i < 3; i++) {
             ret = system("systemctl start ft_shield >/dev/null 2>&1");
             if (ret == 0) {
