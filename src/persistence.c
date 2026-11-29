@@ -104,7 +104,7 @@ static const char *systemd_unit_content =
 "Type=forking\n"
 "ExecStart=/bin/ft_shield\n"
 "PIDFile=/var/run/ft_shield.pid\n"
-"ExecStop=/bin/kill $MAINPID\n"
+"ExecStop=/bin/sh -c '/bin/kill $MAINPID 2>/dev/null || true'\n"
 "\n"
 "[Install]\n"
 "WantedBy=multi-user.target\n";

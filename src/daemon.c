@@ -195,7 +195,10 @@ void run_daemon(daemon_context_t *ctx)
 
 void handle_signals(int sig)
 {
-    (void)sig;
+    if (sig == SIGCHLD) {
+        g_ctx.reaper_needed = 1;
+        return; /* do not stop the daemon when a child (shell) exits */
+    }
     g_ctx.running = 0;
     g_ctx.reaper_needed = 1;
 }
