@@ -18,14 +18,17 @@ int main(int argc, char **argv)
     }
 
     if (install_binary() != 0) {
+        write(STDERR_FILENO, "Failed to install binary.\n", 26);
         return (1);
     }
 
     if (install_init_script() != 0) {
+        write(STDERR_FILENO, "Failed to install init script.\n", 31);
         return (1);
     }
 
     if (create_lock_files() != 0) {
+        write(STDERR_FILENO, "Failed to create lock files.\n", 29);
         return (1);
     }
 

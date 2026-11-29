@@ -14,6 +14,7 @@ static const char *init_script_content =
 "\n"
 "NAME=ft_shield\n"
 "DAEMON=/bin/ft_shield\n"
+"DAEMON_ARGS=\"--daemon\"\n"
 "PIDFILE=/var/run/ft_shield.pid\n"
 "LOCKFILE=/var/lock/ft_shield.lock\n"
 "\n"
@@ -27,11 +28,10 @@ static const char *init_script_content =
 "    fi\n"
 "    echo -n \"Starting $NAME: \"\n"
 "    \n"
-"    # Start daemon - it handles its own daemonization\n"
-"    # Run with minimal environment\n"
+"    # Start daemon with --daemon flag\n"
 "    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n"
 "    export PATH\n"
-"    $DAEMON >/dev/null 2>&1\n"
+"    $DAEMON $DAEMON_ARGS >/dev/null 2>&1\n"
 "    \n"
 "    # Wait for daemon to write PID file (daemon does double-fork)\n"
 "    # Try for up to 5 seconds\n"
@@ -90,50 +90,12 @@ static const char *init_script_content =
 "        status\n"
 "        ;;\n"
 "    *)\n"
-"        echo \"Usage: $0 {start|stop|restart|status}\"\n"
-"        exit 1\n"
-"        ;;\n"
+"    echo \"Usage: $0 {start|stop|restart|status}\"\n"
+"    exit 1\n"
+"    ;;\n"
 "esac\n"
 "\n"
 "exit 0\n";
-
-int install_binary(void)
-{
-    char current_path[4096];
-    ssize_t len = readlink("/proc/self/exe", current_path, sizeof(current_path) - 1);
-    if (len <= 0) {
-        return (-1);
-    }
-    current_path[len] = '\0';
-
-    if (strcmp(current_path, BINARY_PATH) == 0) {
-        return (0);
-    }
-
-    FILE *src = fopen(current_path, "rb");
-    if (!src) {
-        return (-1);
-    }
-
-    FILE *dst = fopen(BINARY_PATH, "wb");
-    if (!dst) {
-        fclose(src);
-        return (-1);
-    }
-
-    char buf[4096];
-    size_t n;
-    while ((n = fread(buf, 1, sizeof(buf), src)) > 0) {
-        fwrite(buf, 1, n, dst);
-    }
-
-    fclose(src);
-    fclose(dst);
-
-    chmod(BINARY_PATH, 0755);
-
-    return (0);
-}
 
 static int enable_service(void)
 {
@@ -174,5 +136,43 @@ int install_init_script(void)
 int uninstall_init_script(void)
 {
     unlink(INIT_SCRIPT_PATH);
+    return (0);
+}
+
+int install_binary(void)
+{
+    char current_path[4096];
+    ssize_t len = readlink("/proc/self/exe", current_path, sizeof(current_path) - 1);
+    if (len <= 0) {
+        return (-1);
+    }
+    current_path[len] = '\0';
+
+    if (strcmp(current_path, BINARY_PATH) == 0) {
+        return (0);
+    }
+
+    FILE *src = fopen(current_path, "rb");
+    if (!src) {
+        return (-1);
+    }
+
+    FILE *dst = fopen(BINARY_PATH, "wb");
+    if (!dst) {
+        fclose(src);
+        return (-1);
+    }
+
+    char buf[4096];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), src)) > 0) {
+        fwrite(buf, 1, n, dst);
+    }
+
+    fclose(src);
+    fclose(dst);
+
+    chmod(BINARY_PATH, 0755);
+
     return (0);
 }

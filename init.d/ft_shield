@@ -11,6 +11,7 @@
 
 NAME=ft_shield
 DAEMON=/bin/ft_shield
+DAEMON_ARGS="--daemon"
 PIDFILE=/var/run/ft_shield.pid
 LOCKFILE=/var/lock/ft_shield.lock
 
@@ -24,14 +25,12 @@ start() {
     fi
     echo -n "Starting $NAME: "
     
-    # Start daemon - it handles its own daemonization
-    # Run with minimal environment
+    # Start daemon with --daemon flag
     PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     export PATH
-    $DAEMON >/dev/null 2>&1
+    $DAEMON $DAEMON_ARGS >/dev/null 2>&1
     
     # Wait for daemon to write PID file (daemon does double-fork)
-    # Try for up to 5 seconds
     count=0
     while [ $count -lt 50 ]; do
         if [ -f $PIDFILE ] && kill -0 $(cat $PIDFILE) 2>/dev/null; then
