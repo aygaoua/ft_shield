@@ -1,7 +1,0 @@
-# Build artifacts
-obj/
-ft_shield
-*.o
-
-# Systemd / init files (deployed at runtime, not part of source push)
-ft_shield.service
