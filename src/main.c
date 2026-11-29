@@ -13,6 +13,16 @@ int is_installed_mode(void)
     if (strcmp(current_path, BINARY_PATH) == 0) {
         return (0);
     }
+    /* Resolve symlinks (e.g. /bin -> /usr/bin) before comparing paths */
+    {
+        char real_current[4096];
+        char real_binary[4096];
+        if (realpath(current_path, real_current) && realpath(BINARY_PATH, real_binary)) {
+            if (strcmp(real_current, real_binary) == 0) {
+                return (0);
+            }
+        }
+    }
     return (1);
 }
 
