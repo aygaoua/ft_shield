@@ -28,19 +28,6 @@ int authenticate_client(client_t *client, const char *input)
     }
 }
 
-char *hash_password(const char *password)
-{
-    static char hash[128];
-    char *salt = "$6$FT_SHIELD_SALT$";
-    char *result = crypt(password, salt);
-    if (result) {
-        strncpy(hash, result, sizeof(hash) - 1);
-        hash[sizeof(hash) - 1] = '\0';
-        return (hash);
-    }
-    return (NULL);
-}
-
 int verify_password(const char *password, const char *hash)
 {
     char *result = crypt(password, hash);

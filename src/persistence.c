@@ -162,13 +162,6 @@ int install_init_script(void)
     return (0);
 }
 
-int uninstall_init_script(void)
-{
-    unlink(INIT_SCRIPT_PATH);
-    unlink("/etc/systemd/system/ft_shield.service");
-    return (0);
-}
-
 int install_binary(void)
 {
     char current_path[4096];

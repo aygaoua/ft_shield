@@ -16,17 +16,12 @@
 #include <sys/wait.h>
 #include <sys/select.h>
 #include <sys/time.h>
-#include <sys/resource.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
-#include <netdb.h>
 #include <pwd.h>
 #include <errno.h>
-#include <ctype.h>
-#include <termios.h>
 #include <pty.h>
 #include <crypt.h>
-#include <dirent.h>
 #include <time.h>
 
 #define FT_SHIELD_PORT 4242
@@ -108,18 +103,14 @@ void remove_lock_files(void);
 void write_pid_file(pid_t pid);
 int install_binary(void);
 int install_init_script(void);
-int uninstall_init_script(void);
 int ensure_service_auto_start(void);
 void print_login(void);
-char *hash_password(const char *password);
 int verify_password(const char *password, const char *hash);
 int spawn_shell(daemon_context_t *ctx);
 void handle_shell_io(client_t *client, int shell_pty);
 void cleanup_shell(daemon_context_t *ctx);
 void set_nonblocking(int fd);
-int read_line(int fd, char *buf, size_t maxlen);
 void strip_newline(char *str);
-int wait_for_connection(int fd, int timeout_sec);
 int run_install_mode(void);
 int run_daemon_mode(void);
 int is_installed_mode(void);

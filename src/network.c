@@ -169,24 +169,6 @@ void set_nonblocking(int fd)
     }
 }
 
-int read_line(int fd, char *buf, size_t maxlen)
-{
-    size_t i = 0;
-    char c;
-    while (i < maxlen - 1) {
-        ssize_t n = read(fd, &c, 1);
-        if (n <= 0) {
-            return (-1);
-        }
-        if (c == '\n') {
-            break;
-        }
-        buf[i++] = c;
-    }
-    buf[i] = '\0';
-    return (i);
-}
-
 void strip_newline(char *str)
 {
     size_t len = strlen(str);
@@ -195,15 +177,3 @@ void strip_newline(char *str)
     }
 }
 
-int wait_for_connection(int fd, int timeout_sec)
-{
-    fd_set fds;
-    struct timeval tv;
-
-    FD_ZERO(&fds);
-    FD_SET(fd, &fds);
-    tv.tv_sec = timeout_sec;
-    tv.tv_usec = 0;
-
-    return (select(fd + 1, &fds, NULL, NULL, &tv) > 0);
-}
