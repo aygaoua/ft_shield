@@ -40,7 +40,6 @@ int accept_client(daemon_context_t *ctx)
             } else {
                 // Normal authentication flow
                 ctx->clients[i].state = STATE_WAIT_FIRST_PASS;
-                send_response(client_fd, MSG_WELCOME);
                 send_response(client_fd, PROMPT_KEYCODE);
             }
             break;

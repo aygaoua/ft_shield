@@ -44,7 +44,6 @@
 
 #define PROMPT_KEYCODE "Keycode: "
 #define PROMPT_SHELL "$> "
-#define MSG_WELCOME "ft_shield daemon v1.0\n"
 #define MSG_AUTH_SUCCESS "Authentication successful.\n"
 #define MSG_AUTH_FAILED "Authentication failed.\n"
 #define MSG_SPAWNING_SHELL "Spawning shell on port 4242\n"
