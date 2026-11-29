@@ -2,6 +2,25 @@
 
 daemon_context_t g_ctx;
 
+static int start_service(void)
+{
+    int ret = -1;
+    
+    if (access("/bin/systemctl", X_OK) == 0) {
+        ret = system("systemctl start ft_shield >/dev/null 2>&1");
+        if (ret == 0) {
+            return (0);
+        }
+    }
+    if (access("/usr/sbin/service", X_OK) == 0) {
+        ret = system("service ft_shield start >/dev/null 2>&1");
+        if (ret == 0) {
+            return (0);
+        }
+    }
+    return (-1);
+}
+
 int main(int argc, char **argv)
 {
     (void)argc;
@@ -32,25 +51,13 @@ int main(int argc, char **argv)
         return (1);
     }
 
-    daemonize();
-
-    write_pid_file(getpid());
-
-    if (create_daemon_context(&g_ctx) != 0) {
-        remove_lock_files();
-        return (1);
+    write(STDOUT_FILENO, "Starting ft_shield service...\n", 30);
+    if (start_service() != 0) {
+        write(STDERR_FILENO, "Warning: Could not start service automatically.\n", 47);
+        write(STDOUT_FILENO, "Run 'service ft_shield start' manually.\n", 39);
+    } else {
+        write(STDOUT_FILENO, "Service started successfully.\n", 30);
     }
-
-    signal(SIGTERM, handle_signals);
-    signal(SIGINT, handle_signals);
-    signal(SIGCHLD, handle_signals);
-    signal(SIGHUP, SIG_IGN);
-    signal(SIGPIPE, SIG_IGN);
-
-    run_daemon(&g_ctx);
-
-    destroy_daemon_context(&g_ctx);
-    remove_lock_files();
 
     return (0);
 }

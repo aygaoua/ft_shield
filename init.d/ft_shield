@@ -11,7 +11,6 @@
 
 NAME=ft_shield
 DAEMON=/bin/ft_shield
-DAEMON_ARGS="--daemon"
 PIDFILE=/var/run/ft_shield.pid
 LOCKFILE=/var/lock/ft_shield.lock
 
@@ -25,10 +24,10 @@ start() {
     fi
     echo -n "Starting $NAME: "
     
-    # Start daemon with --daemon flag
+    # Start daemon - runs as daemon by default (no args needed)
     PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     export PATH
-    $DAEMON $DAEMON_ARGS >/dev/null 2>&1
+    $DAEMON >/dev/null 2>&1 &
     
     # Wait for daemon to write PID file (daemon does double-fork)
     count=0
